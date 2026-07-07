@@ -10,7 +10,9 @@
 
 ## 运行方法
 
-### 方式一：双击运行（推荐）
+### Windows（推荐）
+
+双击或在命令行运行：
 
 ```
 run.bat
@@ -18,11 +20,32 @@ run.bat
 
 自动安装 Flask 并打开浏览器：**http://127.0.0.1:5000**
 
-### 方式二：命令行
+### Linux / macOS（推荐）
+
+在终端进入项目目录后执行：
+
+```bash
+chmod +x run.sh   # 首次需要赋予执行权限
+./run.sh
+```
+
+或直接：
+
+```bash
+bash run.sh
+```
+
+脚本会自动检查并安装 Flask、启动服务，并尝试打开默认浏览器访问 **http://127.0.0.1:5000**。
+
+- **macOS**：使用 `open` 打开浏览器  
+- **Linux**：使用 `xdg-open` 打开浏览器（部分桌面环境需已安装）
+
+### 命令行（全平台通用）
 
 ```bash
 pip install -r requirements.txt
 python main.py
+# Linux / macOS 若无 python 命令，请用 python3 main.py
 ```
 
 浏览器访问：**http://127.0.0.1:5000**
@@ -379,7 +402,8 @@ flowchart LR
 holiday/
 ├── main.py                 # Web 服务入口
 ├── requirements.txt        # Flask 依赖
-├── run.bat                 # 一键启动
+├── run.bat                 # Windows 一键启动
+├── run.sh                  # Linux / macOS 一键启动
 ├── city/
 │   ├── web_app.py          # Flask 路由
 │   ├── ai_generator.py     # 规则引擎场景生成（关键词 + 预设模板）
