@@ -1,6 +1,6 @@
 """Flask Web 应用"""
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_from_directory
 
 from city.ai_generator import STYLE_PRESETS
 from city.llm_generator import generate_with_llm_fallback, is_llm_available
@@ -13,6 +13,10 @@ def create_app() -> Flask:
     @app.get("/")
     def index():
         return render_template("index.html")
+
+    @app.get("/favicon.ico")
+    def favicon():
+        return send_from_directory(app.static_folder, "favicon.ico", mimetype="image/vnd.microsoft.icon")
 
     @app.get("/api/buildings")
     def api_buildings():
