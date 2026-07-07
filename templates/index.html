@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI未来科技规划师</title>
+    <link rel="stylesheet" href="/static/css/style.css" />
+  </head>
+  <body>
+    <header class="top-bar">
+      <h1>🚀 AI未来科技规划师</h1>
+      <div class="ai-row">
+        <input
+          id="aiInput"
+          type="text"
+          value=""
+          placeholder="描述你的未来场景，我都可以帮你生成…"
+        />
+        <button id="btnGenerate" class="btn primary">AI生成场景</button>
+        <div id="presetBtns" class="preset-groups"></div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="panel palette-panel">
+        <h2 id="paletteTitle">全系列建筑工具箱</h2>
+        <p id="paletteHint" class="hint">全部 36 种建筑 · 拖到场景中放置</p>
+        <div id="paletteSeriesNav" class="palette-series-nav"></div>
+        <div id="palette"></div>
+      </aside>
+
+      <section class="canvas-wrap">
+        <canvas id="cityCanvas" width="820" height="660"></canvas>
+      </section>
+
+      <aside class="panel dashboard-panel" id="dashboardPanel">
+        <h2 id="dashboardTitle">综合数据仪表盘</h2>
+        <div class="meter">
+          <label
+            ><span id="meter1Label">综合活力</span>
+            <span id="metric1Val">75</span></label
+          >
+          <div class="bar">
+            <div id="metric1Bar" class="fill vitality"></div>
+          </div>
+        </div>
+        <div class="meter">
+          <label
+            ><span id="meter2Label">创新热度</span>
+            <span id="metric2Val">65</span></label
+          >
+          <div class="bar"><div id="metric2Bar" class="fill innovation"></div></div>
+        </div>
+        <div class="meter">
+          <label
+            ><span id="meter3Label">未来指数</span>
+            <span id="metric3Val">70</span></label
+          >
+          <div class="bar">
+            <div id="metric3Bar" class="fill future"></div>
+          </div>
+        </div>
+        <div id="statusBox" class="status-box"></div>
+        <div class="controls">
+          <button id="btnSim" class="btn">⏸ 暂停模拟</button>
+          <button id="btnDayNight" class="btn">🌙 日夜切换</button>
+          <button id="btnWeather" class="btn">🌧 天气切换</button>
+          <button id="btnClear" class="btn danger">清空</button>
+          <button id="btnBackAll" class="btn btn-back-all hidden">
+            ↩ 返回全系列模式
+          </button>
+        </div>
+        <p class="footer-note">
+          创意暑假 · 科技未来<br /><span id="footerMode"
+            >全系列 · 暑假科技实践</span
+          >
+        </p>
+      </aside>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+    <audio id="bgm" loop preload="auto" playsinline></audio>
+    <script src="/static/js/city.js"></script>
+  </body>
+</html>
