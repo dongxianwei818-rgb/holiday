@@ -410,6 +410,7 @@ body {
   cursor: grab;
   border: 2px solid transparent;
   user-select: none;
+  touch-action: none;
 }
 
 .palette-item:hover {

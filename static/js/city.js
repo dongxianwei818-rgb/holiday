@@ -210,12 +210,10 @@ function gridToPixel(gx, gy) {
 }
 
 function pixelToGrid(px, py) {
-  const gx = Math.round((px - ORIGIN_X) / GRID);
-  const gy = Math.round((py - ORIGIN_Y) / GRID);
-  return [
-    Math.max(0, Math.min(COLS - 1, gx)),
-    Math.max(0, Math.min(ROWS - 1, gy)),
-  ];
+  const gx = Math.floor((px - ORIGIN_X) / GRID);
+  const gy = Math.floor((py - ORIGIN_Y) / GRID);
+  if (!gridInBounds(gx, gy)) return [null, null];
+  return [gx, gy];
 }
 
 function canvasPointFromEvent(e) {
@@ -273,6 +271,7 @@ function startDrag(key, movingFrom = null, px = null, py = null) {
     smoothPy: py,
     movingFrom,
   };
+  if (px != null && py != null) updateDragPointer(px, py);
 }
 
 function updateDragPointer(px, py) {
@@ -282,10 +281,6 @@ function updateDragPointer(px, py) {
   state.drag.py = py;
   state.drag.gx = gx;
   state.drag.gy = gy;
-  if (state.drag.smoothPx == null) {
-    state.drag.smoothPx = px;
-    state.drag.smoothPy = py;
-  }
 }
 
 function clearDrag() {
@@ -302,12 +297,27 @@ function clearDrag() {
     smoothPy: null,
     movingFrom: null,
   };
+  canvas.classList.remove("dragging");
+}
+
+function finishPaletteDrag(e) {
+  if (!state.drag.active || state.drag.movingFrom) return;
+  const { px, py } = canvasPointFromEvent(e);
+  updateDragPointer(px, py);
+  const { key, gx, gy } = state.drag;
+  if (key && gx != null && !occupied(gx, gy)) placeBuilding(key, gx, gy);
+  clearDrag();
 }
 
 function tickDragSmooth() {
   const d = state.drag;
   if (!d.active || d.px == null || d.py == null) return;
-  const factor = 0.38;
+  if (d.smoothPx == null || d.smoothPy == null) {
+    d.smoothPx = d.px;
+    d.smoothPy = d.py;
+    return;
+  }
+  const factor = 0.62;
   d.smoothPx += (d.px - d.smoothPx) * factor;
   d.smoothPy += (d.py - d.smoothPy) * factor;
 }
@@ -809,12 +819,12 @@ function bgColors() {
   if (state.isNight)
     return { sky: "#050a18", ground: "#0a1530", grid: "#1a237e", gridAlpha: 1 };
   return {
-    sky: "#4AB3F4",
-    skyMid: "#9AD9FB",
-    horizon: "#C8EEFF",
-    ground: "#8BC34A",
-    grid: "#ffffff",
-    gridAlpha: 0.38,
+    sky: "#B8E2FA",
+    skyMid: "#D4EDFD",
+    horizon: "#E8F6FE",
+    ground: "#C8E6A0",
+    grid: "#4A9FD4",
+    gridAlpha: 0.58,
   };
 }
 
@@ -937,7 +947,7 @@ function drawBackground() {
 
   ctx.strokeStyle = grid;
   ctx.globalAlpha = gridAlpha ?? 1;
-  ctx.lineWidth = state.isNight ? 1 : 1.2;
+  ctx.lineWidth = state.isNight ? 1 : 1.5;
   for (let i = 0; i <= COLS; i++) {
     const x = ORIGIN_X + i * GRID;
     ctx.beginPath();
@@ -1041,30 +1051,24 @@ function drawBuilding(bt, gx, gy, alpha = 1) {
     ctx.fillText(bt.icon, cx, cy - 2);
   }
 
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "11px Microsoft YaHei";
+  const labelY = y + h + 14;
+  ctx.font = state.isNight
+    ? "11px Microsoft YaHei"
+    : "bold 12px Microsoft YaHei";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  ctx.fillText(bt.name, cx, y + h + 14);
+  if (state.isNight) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(bt.name, cx, labelY);
+  } else {
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.strokeText(bt.name, cx, labelY);
+    ctx.fillStyle = "#1a5276";
+    ctx.fillText(bt.name, cx, labelY);
+  }
   ctx.textAlign = "left";
   ctx.globalAlpha = 1;
-}
-
-function drawDropHighlight(gx, gy) {
-  if (!gridInBounds(gx, gy)) return;
-  const [x, y] = gridToPixel(gx, gy);
-  const blocked = occupied(gx, gy);
-  ctx.save();
-  ctx.strokeStyle = blocked
-    ? "rgba(239, 83, 80, 0.9)"
-    : "rgba(102, 187, 106, 0.95)";
-  ctx.fillStyle = blocked
-    ? "rgba(239, 83, 80, 0.12)"
-    : "rgba(102, 187, 106, 0.18)";
-  ctx.lineWidth = 3;
-  ctx.fillRect(x + 3, y + 3, GRID - 6, GRID - 6);
-  ctx.strokeRect(x + 3, y + 3, GRID - 6, GRID - 6);
-  ctx.restore();
 }
 
 function drawDragGhost(bt) {
@@ -1078,9 +1082,7 @@ function drawDragGhost(bt) {
   const cy = d.smoothPy;
 
   ctx.save();
-  ctx.globalAlpha = 0.82;
-  ctx.fillStyle = bt.glow;
-  ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+  ctx.globalAlpha = 0.92;
   ctx.fillStyle = bt.color;
   ctx.strokeStyle = bt.glow;
   ctx.lineWidth = 2;
@@ -1164,10 +1166,7 @@ function render() {
   const d = state.drag;
   if (d.active && d.key) {
     const bt = state.buildingTypes[d.key];
-    if (bt) {
-      if (d.gx != null && d.gy != null) drawDropHighlight(d.gx, d.gy);
-      drawDragGhost(bt);
-    }
+    if (bt) drawDragGhost(bt);
   }
   drawRoadActors();
   drawRain();
@@ -1228,24 +1227,33 @@ function setupPalette() {
     for (const bt of items) {
       const div = document.createElement("div");
       div.className = `palette-item cat-${cat}`;
-      div.draggable = true;
       div.dataset.key = bt.key;
       div.innerHTML = `
         <div class="palette-swatch" style="background:${bt.color};box-shadow:0 0 16px ${bt.glow}, inset 0 0 8px rgba(255,255,255,0.15)">
           <span class="palette-icon">${bt.icon || "▣"}</span>
         </div>
         <span>${bt.name}</span>`;
-      div.addEventListener("dragstart", (e) => {
-        startDrag(bt.key);
-        e.dataTransfer.setData("text/plain", bt.key);
-        e.dataTransfer.effectAllowed = "copy";
-        const img = new Image();
-        img.src =
-          "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-        e.dataTransfer.setDragImage(img, 0, 0);
-      });
-      div.addEventListener("dragend", () => {
-        if (state.drag.active && !state.movingFrom) clearDrag();
+      div.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        div.setPointerCapture(e.pointerId);
+        const { px, py } = canvasPointFromEvent(e);
+        canvas.classList.add("dragging");
+        startDrag(bt.key, null, px, py);
+        const onMove = (ev) => {
+          const pt = canvasPointFromEvent(ev);
+          updateDragPointer(pt.px, pt.py);
+        };
+        const onUp = (ev) => {
+          div.releasePointerCapture(e.pointerId);
+          div.removeEventListener("pointermove", onMove);
+          div.removeEventListener("pointerup", onUp);
+          div.removeEventListener("pointercancel", onUp);
+          finishPaletteDrag(ev);
+        };
+        div.addEventListener("pointermove", onMove);
+        div.addEventListener("pointerup", onUp);
+        div.addEventListener("pointercancel", onUp);
       });
       palette.appendChild(div);
     }
@@ -1262,34 +1270,6 @@ function setupPalette() {
     palette.appendChild(empty);
   }
 }
-
-canvas.addEventListener("dragover", (e) => {
-  e.preventDefault();
-  e.dataTransfer.dropEffect = "copy";
-  const { px, py } = canvasPointFromEvent(e);
-  updateDragPointer(px, py);
-});
-
-canvas.addEventListener("drop", (e) => {
-  e.preventDefault();
-  const { px, py } = canvasPointFromEvent(e);
-  updateDragPointer(px, py);
-  const [gx, gy] = [state.drag.gx, state.drag.gy];
-  const key = state.drag.key || e.dataTransfer.getData("text/plain");
-  if (!key || gx == null) {
-    clearDrag();
-    return;
-  }
-  if (state.drag.movingFrom) {
-    const [ox, oy] = state.drag.movingFrom;
-    removeAt(ox, oy);
-    if (!occupied(gx, gy)) placeBuilding(key, gx, gy);
-    else placeBuilding(key, ox, oy);
-  } else if (!occupied(gx, gy)) {
-    placeBuilding(key, gx, gy);
-  }
-  clearDrag();
-});
 
 function finishCanvasDrag(e) {
   if (!state.drag.active || !state.drag.movingFrom) return;
@@ -1319,7 +1299,7 @@ canvas.addEventListener("pointerdown", (e) => {
 
 canvas.addEventListener("pointermove", (e) => {
   const { px, py } = canvasPointFromEvent(e);
-  if (state.drag.active && state.drag.movingFrom) {
+  if (state.drag.active) {
     updateDragPointer(px, py);
     return;
   }
@@ -1333,7 +1313,6 @@ canvas.addEventListener("pointerleave", () => {
 canvas.addEventListener("pointerup", (e) => {
   if (!state.drag.active || !state.drag.movingFrom) return;
   canvas.releasePointerCapture(e.pointerId);
-  canvas.classList.remove("dragging");
   finishCanvasDrag(e);
 });
 
@@ -1342,7 +1321,6 @@ canvas.addEventListener("pointercancel", () => {
   const [ox, oy] = state.drag.movingFrom;
   const key = state.drag.key;
   if (key) placeBuilding(key, ox, oy);
-  canvas.classList.remove("dragging");
   clearDrag();
 });
 

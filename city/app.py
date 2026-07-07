@@ -217,10 +217,12 @@ class FutureCityApp:
     def grid_to_pixel(self, gx: int, gy: int) -> tuple[int, int]:
         return self.ORIGIN_X + gx * self.GRID, self.ORIGIN_Y + gy * self.GRID
 
-    def pixel_to_grid(self, px: int, py: int) -> tuple[int, int]:
-        gx = round((px - self.ORIGIN_X) / self.GRID)
-        gy = round((py - self.ORIGIN_Y) / self.GRID)
-        return max(0, min(self.COLS - 1, gx)), max(0, min(self.ROWS - 1, gy))
+    def pixel_to_grid(self, px: int, py: int) -> tuple[int | None, int | None]:
+        gx = int((px - self.ORIGIN_X) // self.GRID)
+        gy = int((py - self.ORIGIN_Y) // self.GRID)
+        if gx < 0 or gx >= self.COLS or gy < 0 or gy >= self.ROWS:
+            return None, None
+        return gx, gy
 
     def occupied(self, gx: int, gy: int, skip: PlacedBuilding | None = None) -> bool:
         for b in self.state.buildings:
@@ -234,7 +236,7 @@ class FutureCityApp:
     def _bg_colors(self):
         if self.is_night:
             return "#050a18", "#0a1530", "#1a237e"
-        return "#87ceeb", "#b3e5fc", "#4fc3f7"
+        return "#c5e9fa", "#e3f5fd", "#4a9fd4"
 
     def _draw_background(self):
         self.canvas.delete("bg")
@@ -242,12 +244,13 @@ class FutureCityApp:
         self.canvas.configure(bg=sky)
         w, h = 820, 660
         self.canvas.create_rectangle(0, h * 0.55, w, h, fill=ground, outline="", tags="bg")
+        grid_width = 2 if not self.is_night else 1
         for i in range(self.COLS + 1):
             x = self.ORIGIN_X + i * self.GRID
-            self.canvas.create_line(x, self.ORIGIN_Y, x, self.ORIGIN_Y + self.ROWS * self.GRID, fill=grid, tags="bg")
+            self.canvas.create_line(x, self.ORIGIN_Y, x, self.ORIGIN_Y + self.ROWS * self.GRID, fill=grid, width=grid_width, tags="bg")
         for j in range(self.ROWS + 1):
             y = self.ORIGIN_Y + j * self.GRID
-            self.canvas.create_line(self.ORIGIN_X, y, self.ORIGIN_X + self.COLS * self.GRID, y, fill=grid, tags="bg")
+            self.canvas.create_line(self.ORIGIN_X, y, self.ORIGIN_X + self.COLS * self.GRID, y, fill=grid, width=grid_width, tags="bg")
         if self.is_night:
             for _ in range(40):
                 x, y = random.randint(0, w), random.randint(0, int(h * 0.5))
@@ -266,7 +269,12 @@ class FutureCityApp:
             x + 12, y + 12, x + 28, y + 28, fill="#e3f2fd" if self.is_night else "#ffffff", outline="", tags=(tag, "building")
         )
         label = self.canvas.create_text(
-            x + bt.width // 2, y + bt.height + 12, text=bt.name, fill="white", font=("Microsoft YaHei", 8), tags=(tag, "building")
+            x + bt.width // 2,
+            y + bt.height + 12,
+            text=bt.name,
+            fill="#ffffff" if self.is_night else "#1a5276",
+            font=("Microsoft YaHei", 8, "bold") if not self.is_night else ("Microsoft YaHei", 8),
+            tags=(tag, "building"),
         )
         ids.extend([glow, body, win, label])
         return ids
@@ -314,6 +322,9 @@ class FutureCityApp:
             self.canvas.delete("ghost")
             return
         gx, gy = self.pixel_to_grid(x, y)
+        if gx is None:
+            self.canvas.delete("ghost")
+            return
         px, py = self.grid_to_pixel(gx, gy)
         bt = BUILDING_TYPES[self.drag_key]
         self.canvas.delete("ghost")
@@ -330,15 +341,16 @@ class FutureCityApp:
         if 0 <= x <= self.canvas.winfo_width() and 0 <= y <= self.canvas.winfo_height():
             gx, gy = self.pixel_to_grid(x, y)
             key = self.drag_key
-            if self.moving_from:
-                ogx, ogy = self.moving_from
-                self._remove_at(ogx, ogy)
-                if not self.occupied(gx, gy):
+            if gx is not None:
+                if self.moving_from:
+                    ogx, ogy = self.moving_from
+                    self._remove_at(ogx, ogy)
+                    if not self.occupied(gx, gy):
+                        self.place_building(key, gx, gy)
+                    else:
+                        self.place_building(key, ogx, ogy)
+                elif not self.occupied(gx, gy):
                     self.place_building(key, gx, gy)
-                else:
-                    self.place_building(key, ogx, ogy)
-            elif not self.occupied(gx, gy):
-                self.place_building(key, gx, gy)
         self.drag_key = None
         self.moving_from = None
 
@@ -360,6 +372,9 @@ class FutureCityApp:
         if not self.drag_key or not self.moving_from:
             return
         gx, gy = self.pixel_to_grid(event.x, event.y)
+        if gx is None:
+            self.canvas.delete("ghost")
+            return
         px, py = self.grid_to_pixel(gx, gy)
         bt = BUILDING_TYPES[self.drag_key]
         self.canvas.delete("ghost")
@@ -375,7 +390,7 @@ class FutureCityApp:
         ogx, ogy = self.moving_from
         self.canvas.delete("ghost")
         self._remove_at(ogx, ogy)
-        if not self.occupied(gx, gy):
+        if gx is not None and not self.occupied(gx, gy):
             self.place_building(key, gx, gy)
         else:
             self.place_building(key, ogx, ogy)
